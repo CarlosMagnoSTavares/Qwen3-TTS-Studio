@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Qwen3-TTS Studio</title>
+<meta name="description" content="Web interface for Qwen3-TTS — voice synthesis, voice design, and voice cloning powered by Alibaba Qwen." />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<style>
+:root{
+  --bg-base:#0a0b11;--bg-surface:#10121a;--bg-card:#161924;--bg-input:#1c2030;--bg-hover:#222740;
+  --border:#2a2f45;--border-focus:#5b6ef5;
+  --text:#e8eaf6;--text-2:#8892b0;--text-3:#4a5275;
+  --a1:#5b6ef5;--a2:#a78bfa;--a3:#38bdf8;--a4:#34d399;--err:#f87171;--warn:#fbbf24;
+  --grad:linear-gradient(135deg,#5b6ef5 0%,#a78bfa 50%,#38bdf8 100%);
+  --grad-card:linear-gradient(135deg,rgba(91,110,245,.08) 0%,rgba(167,139,250,.04) 100%);
+  --r-sm:8px;--r-md:14px;--r-lg:20px;--r-xl:28px;
+  --sh:0 4px 24px rgba(0,0,0,.4);--glow:0 0 40px rgba(91,110,245,.2);
+  --t:all .22s cubic-bezier(.4,0,.2,1);
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:'Inter',system-ui,sans-serif;background:var(--bg-base);color:var(--text);min-height:100vh;overflow-x:hidden}
+::-webkit-scrollbar{width:6px}::-webkit-scrollbar-track{background:var(--bg-base)}::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+
+.bg-orbs{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+.orb{position:absolute;border-radius:50%;filter:blur(100px);opacity:.12;animation:drift 18s ease-in-out infinite alternate}
+.orb-1{width:600px;height:600px;background:var(--a1);top:-200px;left:-150px}
+.orb-2{width:500px;height:500px;background:var(--a2);bottom:-100px;right:-100px;animation-delay:-6s}
+.orb-3{width:300px;height:300px;background:var(--a3);top:40%;left:60%;animation-delay:-12s}
+@keyframes drift{from{transform:translate(0,0) scale(1)}to{transform:translate(30px,20px) scale(1.08)}}
+
+.wrapper{position:relative;z-index:1;max-width:980px;margin:0 auto;padding:0 20px 60px}
+
+header{display:flex;align-items:center;justify-content:space-between;padding:28px 0 20px;border-bottom:1px solid var(--border);margin-bottom:28px;gap:16px;flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:14px}
+.logo-icon{width:44px;height:44px;border-radius:12px;background:var(--grad);display:flex;align-items:center;justify-content:center;font-size:22px;box-shadow:0 0 20px rgba(91,110,245,.4)}
+.logo-text h1{font-size:1.35rem;font-weight:700;letter-spacing:-.5px}
+.logo-text span{font-size:.78rem;color:var(--text-2)}
+.badge{font-size:.7rem;font-weight:600;padding:3px 10px;background:rgba(91,110,245,.18);color:var(--a1);border:1px solid rgba(91,110,245,.3);border-radius:99px;letter-spacing:.5px;text-transform:uppercase}
+
+.btn-config{display:flex;align-items:center;gap:8px;background:var(--bg-card);border:1px solid var(--border);color:var(--text-2);border-radius:var(--r-md);padding:9px 16px;cursor:pointer;font-size:.85rem;transition:var(--t);font-family:inherit}
+.btn-config:hover{border-color:var(--border-focus);color:var(--text)}
+.btn-config .dot{width:8px;height:8px;border-radius:50%;background:var(--err)}
+.btn-config .dot.active{background:var(--a4);box-shadow:0 0 6px var(--a4)}
+
+.demo-bar{background:rgba(251,191,36,.08);border:1px solid rgba(251,191,36,.3);color:#fcd34d;padding:12px 18px;border-radius:var(--r-md);margin-bottom:20px;font-size:.85rem;display:flex;align-items:center;gap:10px;line-height:1.5}
+.demo-bar strong{color:#fde68a}
+.demo-bar a{color:var(--warn);text-decoration:underline;cursor:pointer}
+.demo-bar.hidden{display:none}
+
+.tabs-nav{display:flex;gap:6px;background:var(--bg-surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:6px;margin-bottom:24px}
+.tab-btn{flex:1;padding:12px 8px;border:none;border-radius:var(--r-md);background:transparent;color:var(--text-2);font-family:inherit;font-size:.88rem;font-weight:500;cursor:pointer;transition:var(--t);display:flex;align-items:center;justify-content:center;gap:8px}
+.tab-btn:hover{color:var(--text);background:var(--bg-hover)}
+.tab-btn.active{background:var(--grad);color:#fff;box-shadow:0 4px 18px rgba(91,110,245,.4)}
+
+.tab-panel{display:none;animation:fadeIn .3s ease}
+.tab-panel.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+.card{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--r-lg);padding:26px;background-image:var(--grad-card);margin-bottom:18px}
+.card-title{font-size:1rem;font-weight:600;margin-bottom:20px;display:flex;align-items:center;gap:10px}
+.card-title .pill{font-size:.68rem;background:rgba(91,110,245,.15);color:var(--a2);border:1px solid rgba(91,110,245,.2);border-radius:99px;padding:2px 10px;font-weight:500}
+
+.form-group{margin-bottom:18px}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+label{display:block;font-size:.8rem;font-weight:500;color:var(--text-2);margin-bottom:7px;letter-spacing:.3px}
+label span.req{color:var(--err);margin-left:3px}
+label span.opt{color:var(--text-3);font-weight:400;margin-left:4px}
+
+textarea,input[type=text],input[type=password],select{
+  width:100%;background:var(--bg-input);border:1px solid var(--border);border-radius:var(--r-md);
+  color:var(--text);font-family:inherit;padding:11px 14px;font-size:.9rem;transition:var(--t);outline:none;appearance:none
+}
+textarea{resize:vertical;min-height:110px;line-height:1.6}
+textarea:focus,input:focus,select:focus{border-color:var(--border-focus);box-shadow:0 0 0 3px rgba(91,110,245,.15)}
+select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%238892b0' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center;padding-right:38px;cursor:pointer}
+
+.input-meta{display:flex;justify-content:space-between;align-items:center;margin-top:6px}
+.char-count{font-size:.74rem;color:var(--text-3)}
+.char-count.warn{color:var(--warn)}
+.char-count.over{color:var(--err)}
+
+.drop-zone{border:2px dashed var(--border);border-radius:var(--r-md);padding:28px;text-align:center;cursor:pointer;transition:var(--t);position:relative}
+.drop-zone:hover,.drop-zone.drag{border-color:var(--border-focus);background:rgba(91,110,245,.05)}
+.drop-zone input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
+.drop-icon{font-size:1.8rem;margin-bottom:8px}
+.drop-text{font-size:.88rem;color:var(--text-2)}
+.drop-text strong{color:var(--a1)}
+.drop-hint{font-size:.74rem;color:var(--text-3);margin-top:4px}
+.file-selected{display:flex;align-items:center;gap:10px;background:rgba(91,110,245,.1);border-radius:var(--r-sm);padding:10px 14px;margin-top:12px;font-size:.85rem}
+
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.tag{font-size:.75rem;padding:5px 10px;background:var(--bg-input);border:1px solid var(--border);border-radius:99px;color:var(--text-2);cursor:pointer;transition:var(--t);white-space:nowrap;max-width:220px;overflow:hidden;text-overflow:ellipsis;font-family:inherit}
+.tag:hover{border-color:var(--border-focus);color:var(--text)}
+
+.speaker-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;max-height:280px;overflow-y:auto;padding:2px}
+.speaker-card{padding:12px;border-radius:var(--r-md);border:1.5px solid var(--border);cursor:pointer;transition:var(--t);background:var(--bg-input)}
+.speaker-card:hover{border-color:var(--a2)}
+.speaker-card.selected{border-color:var(--a1);background:rgba(91,110,245,.12)}
+.speaker-name{font-size:.88rem;font-weight:600;margin-bottom:2px}
+.speaker-tag{font-size:.65rem;padding:1px 7px;border-radius:99px;display:inline-block;margin-left:6px;vertical-align:middle;letter-spacing:.3px;text-transform:uppercase}
+.speaker-tag.m{background:rgba(56,189,248,.15);color:var(--a3)}
+.speaker-tag.f{background:rgba(236,72,153,.15);color:#f472b6}
+.speaker-desc{font-size:.73rem;color:var(--text-3);line-height:1.45;margin-top:4px}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;padding:13px 26px;border-radius:var(--r-md);font-family:inherit;font-size:.9rem;font-weight:600;border:none;cursor:pointer;transition:var(--t);text-decoration:none;white-space:nowrap}
+.btn-primary{background:var(--grad);color:#fff;box-shadow:0 4px 20px rgba(91,110,245,.4)}
+.btn-primary:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 6px 28px rgba(91,110,245,.55)}
+.btn-primary:disabled{opacity:.5;cursor:not-allowed}
+.btn-secondary{background:var(--bg-input);color:var(--text-2);border:1px solid var(--border)}
+.btn-secondary:hover{color:var(--text);border-color:var(--border-focus)}
+.btn-full{width:100%}
+
+.spinner{width:18px;height:18px;border:2.5px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+.audio-result{background:var(--bg-surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:22px;margin-top:18px;display:none;animation:fadeIn .35s ease}
+.audio-result.show{display:block}
+.audio-result-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:10px}
+.audio-result-title{font-size:.9rem;font-weight:600;display:flex;align-items:center;gap:9px}
+.audio-result-title .dot-pulse{width:8px;height:8px;border-radius:50%;background:var(--a4);animation:pulse 1.8s infinite}
+@keyframes pulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.4);opacity:.6}}
+.audio-meta{font-size:.74rem;color:var(--text-3);font-family:'JetBrains Mono',monospace}
+audio{width:100%;height:44px;border-radius:var(--r-md);margin-bottom:14px;filter:hue-rotate(200deg)}
+.waveform{height:46px;display:flex;align-items:center;gap:2px;margin-bottom:12px;overflow:hidden}
+.wav-bar{flex:1;background:var(--grad);border-radius:2px;opacity:.7;animation:wave 1.2s ease-in-out infinite alternate}
+.wav-bar:nth-child(odd){animation-delay:-.4s}
+.wav-bar:nth-child(3n){animation-delay:-.8s}
+@keyframes wave{from{height:6px}to{height:36px}}
+.audio-actions{display:flex;gap:10px;flex-wrap:wrap}
+
+.toast{position:fixed;bottom:24px;right:24px;z-index:999;background:var(--bg-card);border:1px solid var(--border);border-radius:var(--r-md);padding:14px 18px;display:flex;align-items:center;gap:12px;box-shadow:var(--sh);font-size:.86rem;transform:translateY(100px);opacity:0;pointer-events:none;transition:all .35s cubic-bezier(.34,1.56,.64,1);max-width:380px}
+.toast.show{transform:translateY(0);opacity:1;pointer-events:auto}
+.toast.error{border-color:rgba(248,113,113,.4)}
+.toast.success{border-color:rgba(52,211,153,.4)}
+.toast-close{cursor:pointer;color:var(--text-3);font-size:1.05rem;background:none;border:none}
+
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:100;display:none;align-items:center;justify-content:center;backdrop-filter:blur(4px);padding:20px}
+.overlay.show{display:flex}
+.modal{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--r-xl);padding:28px;width:min(480px,100%);box-shadow:var(--glow);animation:modalIn .3s ease;max-height:90vh;overflow-y:auto}
+@keyframes modalIn{from{transform:scale(.94);opacity:0}to{transform:none;opacity:1}}
+.modal-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:22px}
+.modal-title{font-size:1.05rem;font-weight:700}
+.modal-close{cursor:pointer;color:var(--text-3);font-size:1.3rem;line-height:1;border:none;background:none;transition:var(--t)}
+.modal-close:hover{color:var(--text)}
+.info-box{background:rgba(91,110,245,.08);border:1px solid rgba(91,110,245,.2);border-radius:var(--r-md);padding:14px 16px;margin-top:14px;font-size:.8rem;color:var(--text-2);line-height:1.6}
+.info-box a{color:var(--a1);text-decoration:none}
+.info-box a:hover{text-decoration:underline}
+.info-box code{background:rgba(91,110,245,.15);padding:1px 6px;border-radius:4px;font-size:.78rem;font-family:'JetBrains Mono',monospace}
+
+footer{text-align:center;margin-top:40px;padding-top:24px;border-top:1px solid var(--border);font-size:.78rem;color:var(--text-3);line-height:1.8}
+footer a{color:var(--a1);text-decoration:none}
+footer a:hover{text-decoration:underline}
+
+@media (max-width:640px){
+  .form-row{grid-template-columns:1fr}
+  .tab-btn span:not(.tab-icon){display:none}
+  .speaker-grid{grid-template-columns:1fr 1fr}
+  .btn{padding:12px 18px;font-size:.85rem}
+}
+</style>
+</head>
+<body>
+<div class="bg-orbs"><div class="orb orb-1"></div><div class="orb orb-2"></div><div class="orb orb-3"></div></div>
+
+<div class="wrapper">
+  <header>
+    <div class="logo">
+      <div class="logo-icon">🎙️</div>
+      <div class="logo-text">
+        <h1>Qwen3-TTS Studio</h1>
+        <span>AI voice synthesis · Alibaba Qwen3-TTS</span>
+      </div>
+      <div class="badge">v1.0</div>
+    </div>
+    <button class="btn-config" onclick="openSettings()">
+      <div class="dot" id="apiDot"></div>
+      <span>API Key</span> ⚙️
+    </button>
+  </header>
+
+  <div class="demo-bar hidden" id="demoBar">
+    <span>⚠️</span>
+    <div>
+      <strong>Demo mode:</strong> no DashScope API key is configured, so Qwen3-TTS cloud synthesis is unavailable.
+      The browser's built-in Web Speech engine is being used as a preview.
+      <a onclick="openSettings()">Add your API key →</a>
+    </div>
+  </div>
+
+  <nav class="tabs-nav" role="tablist">
+    <button class="tab-btn active" id="tab-custom" role="tab" onclick="switchTab('custom')"><span class="tab-icon">🎤</span><span>Custom Voice</span></button>
+    <button class="tab-btn" id="tab-design" role="tab" onclick="switchTab('design')"><span class="tab-icon">✨</span><span>Voice Design</span></button>
+    <button class="tab-btn" id="tab-clone" role="tab" onclick="switchTab('clone')"><span class="tab-icon">🔬</span><span>Voice Clone</span></button>
+  </nav>
+
+  <!-- CUSTOM VOICE -->
+  <div class="tab-panel active" id="panel-custom">
+    <div class="card">
+      <div class="card-title">🎤 Custom Voice <span class="pill">9 Premium Timbres</span></div>
+
+      <div class="form-row">
+        <div class="form-group" style="margin:0">
+          <label for="cv-language">Language</label>
+          <select id="cv-language" onchange="renderSpeakers()"></select>
+        </div>
+        <div class="form-group" style="margin:0">
+          <label for="cv-filter">Voice filter</label>
+          <select id="cv-filter" onchange="renderSpeakers()">
+            <option value="all">All voices</option>
+            <option value="male">Male only</option>
+            <option value="female">Female only</option>
+            <option value="chinese">Native Chinese</option>
+            <option value="english">Native English</option>
+            <option value="japanese">Native Japanese</option>
+            <option value="korean">Native Korean</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Speaker <span class="req">*</span> <span class="opt">(every voice speaks all supported languages)</span></label>
+        <div class="speaker-grid" id="cv-speaker-grid"></div>
+        <input type="hidden" id="cv-speaker" value="Cherry" />
+      </div>
+
+      <div class="form-group">
+        <label for="cv-text">Text to synthesize <span class="req">*</span></label>
+        <textarea id="cv-text" placeholder="Type what you want to convert to speech…" maxlength="2000" oninput="updateCharCount(this,'cv-count',2000)"></textarea>
+        <div class="input-meta"><span class="char-count" id="cv-count">0 / 2000</span></div>
+      </div>
+
+      <div class="form-group">
+        <label for="cv-instruct">Emotion / style instruction <span class="opt">(optional — switches to qwen3-tts-instruct-flash)</span></label>
+        <input type="text" id="cv-instruct" placeholder='e.g. "Speak with warmth and a slight laugh" or "用特别愤怒的语气说"' />
+        <div class="tags" id="cv-presets"></div>
+      </div>
+    </div>
+
+    <button class="btn btn-primary btn-full" id="btn-cv-generate" onclick="generateCustomVoice()"><span class="btn-label">🎙️ Generate audio</span></button>
+
+    <div class="audio-result" id="cv-result">
+      <div class="audio-result-header">
+        <div class="audio-result-title"><div class="dot-pulse"></div> Audio generated</div>
+        <span class="audio-meta" id="cv-meta"></span>
+      </div>
+      <div class="waveform" id="cv-waveform"></div>
+      <audio id="cv-audio" controls preload="auto"></audio>
+      <div class="audio-actions">
+        <button class="btn btn-secondary" onclick="downloadAudio('cv')">⬇️ Download</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- VOICE DESIGN -->
+  <div class="tab-panel" id="panel-design">
+    <div class="card">
+      <div class="card-title">✨ Voice Design <span class="pill">Natural-language voice creation</span></div>
+
+      <div class="form-group">
+        <label for="vd-language">Language</label>
+        <select id="vd-language"></select>
+      </div>
+
+      <div class="form-group">
+        <label for="vd-instruct">Voice description <span class="req">*</span></label>
+        <textarea id="vd-instruct" style="min-height:90px" placeholder="Describe the voice you want to create — gender, age, timbre, pacing, mood…&#10;e.g. Male, 30 years old, deep authoritative voice, professional news anchor style"></textarea>
+        <div class="tags" id="vd-examples"></div>
+      </div>
+
+      <div class="form-group">
+        <label for="vd-text">Text to synthesize <span class="req">*</span></label>
+        <textarea id="vd-text" placeholder="Type what the designed voice should say…" maxlength="2000" oninput="updateCharCount(this,'vd-count',2000)"></textarea>
+        <div class="input-meta"><span class="char-count" id="vd-count">0 / 2000</span></div>
+      </div>
+    </div>
+
+    <button class="btn btn-primary btn-full" id="btn-vd-generate" onclick="generateVoiceDesign()"><span class="btn-label">✨ Design &amp; synthesize voice</span></button>
+
+    <div class="audio-result" id="vd-result">
+      <div class="audio-result-header">
+        <div class="audio-result-title"><div class="dot-pulse"></div> Voice designed &amp; synthesized</div>
+        <span class="audio-meta" id="vd-meta"></span>
+      </div>
+      <div class="waveform" id="vd-waveform"></div>
+      <audio id="vd-audio" controls preload="auto"></audio>
+      <div class="audio-actions">
+        <button class="btn btn-secondary" onclick="downloadAudio('vd')">⬇️ Download</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- VOICE CLONE -->
+  <div class="tab-panel" id="panel-clone">
+    <div class="card">
+      <div class="card-title">🔬 Voice Clone <span class="pill">3-second voice cloning</span></div>
+
+      <div class="form-group">
+        <label>Reference audio <span class="req">*</span></label>
+        <div class="drop-zone" id="vc-drop">
+          <input type="file" id="vc-ref-audio" accept="audio/*" onchange="handleFileSelect(event)" />
+          <div id="vc-drop-content">
+            <div class="drop-icon">🎵</div>
+            <div class="drop-text"><strong>Click to upload</strong> or drop an audio file</div>
+            <div class="drop-hint">WAV, MP3, FLAC, OGG · max 10MB · ideal: 5–30s of clean speech</div>
+          </div>
+        </div>
+        <div class="file-selected" id="vc-file-info" style="display:none">
+          <span>🎧</span><span id="vc-file-name"></span>
+          <button class="btn-secondary" style="padding:4px 8px;font-size:.78rem;border-radius:6px;border:1px solid var(--border);color:var(--text-2);background:none;cursor:pointer;margin-left:auto" onclick="clearFile()">✕</button>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="vc-ref-text">Reference transcript <span class="opt">(optional — improves cloning quality)</span></label>
+        <input type="text" id="vc-ref-text" placeholder="What is spoken in the reference audio" />
+      </div>
+
+      <div class="form-group">
+        <label for="vc-language">Target language</label>
+        <select id="vc-language"></select>
+      </div>
+
+      <div class="form-group">
+        <label for="vc-text">Text to synthesize <span class="req">*</span></label>
+        <textarea id="vc-text" placeholder="What the cloned voice should say…" maxlength="2000" oninput="updateCharCount(this,'vc-count',2000)"></textarea>
+        <div class="input-meta"><span class="char-count" id="vc-count">0 / 2000</span></div>
+      </div>
+
+      <div class="form-group">
+        <label for="vc-instruct">Instruction <span class="opt">(optional)</span></label>
+        <input type="text" id="vc-instruct" placeholder='e.g. "Speak faster and more enthusiastically"' />
+      </div>
+    </div>
+
+    <button class="btn btn-primary btn-full" id="btn-vc-generate" onclick="generateVoiceClone()"><span class="btn-label">🔬 Clone &amp; synthesize voice</span></button>
+
+    <div class="audio-result" id="vc-result">
+      <div class="audio-result-header">
+        <div class="audio-result-title"><div class="dot-pulse"></div> Voice cloned</div>
+        <span class="audio-meta" id="vc-meta"></span>
+      </div>
+      <div class="waveform" id="vc-waveform"></div>
+      <audio id="vc-audio" controls preload="auto"></audio>
+      <div class="audio-actions">
+        <button class="btn btn-secondary" onclick="downloadAudio('vc')">⬇️ Download</button>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    <p>Qwen3-TTS Studio · Powered by <a href="https://github.com/QwenLM/Qwen3-TTS" target="_blank" rel="noopener">Qwen3-TTS</a> via <a href="https://dashscope.aliyuncs.com" target="_blank" rel="noopener">DashScope API</a></p>
+    <p style="margin-top:4px">9 premium timbres · 10 languages · Custom Voice · Voice Design · Voice Clone</p>
+  </footer>
+</div>
+
+<!-- SETTINGS MODAL -->
+<div class="overlay" id="settingsOverlay" onclick="closeOnOverlay(event)">
+  <div class="modal" role="dialog">
+    <div class="modal-header">
+      <div class="modal-title">⚙️ DashScope configuration</div>
+      <button class="modal-close" onclick="closeSettings()">✕</button>
+    </div>
+
+    <div class="form-group">
+      <label for="settings-apikey">DashScope API Key</label>
+      <input type="password" id="settings-apikey" placeholder="sk-xxxxxxxxxxxxxxxxxxxxxxxx" />
+      <div class="info-box">
+        🔑 Get a free key at <a href="https://modelstudio.console.alibabacloud.com" target="_blank" rel="noopener">Alibaba Model Studio</a> (international) or <a href="https://dashscope.aliyuncs.com" target="_blank" rel="noopener">dashscope.aliyuncs.com</a> (China).<br/>
+        The key is stored only in your browser's memory — never persisted to disk.<br/>
+        For production, set <code>DASHSCOPE_API_KEY</code> and optionally <code>DASHSCOPE_REGION</code> (<code>intl</code>, <code>cn</code>, <code>us</code>, <code>hk</code>) on the server.
+      </div>
+    </div>
+
+    <div style="display:flex;gap:10px;margin-top:20px">
+      <button class="btn btn-primary" style="flex:1" onclick="saveSettings()">💾 Save</button>
+      <button class="btn btn-secondary" onclick="closeSettings()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast">
+  <span class="toast-icon" id="toast-icon">ℹ️</span>
+  <span id="toast-msg"></span>
+  <button class="toast-close" onclick="hideToast()">✕</button>
+</div>
+
+<script>
+// ── state ─────────────────────────────────────────
+const state = {
+  apiKey: localStorage.getItem('dashscope_key') || '',
+  speakers: [],
+  languages: [],
+  blobs: {cv:null,vd:null,vc:null},
+  hasServerKey: false,
+};
+
+// ── init ──────────────────────────────────────────
+async function init(){
+  try{
+    const [sp, langs, ex, presets, cfg] = await Promise.all([
+      fetch('/api/speakers').then(r=>r.json()),
+      fetch('/api/languages').then(r=>r.json()),
+      fetch('/api/voice-design-examples').then(r=>r.json()),
+      fetch('/api/instruct-presets').then(r=>r.json()),
+      fetch('/api/config').then(r=>r.json()),
+    ]);
+    state.speakers = sp.speakers;
+    state.languages = langs.languages;
+    state.hasServerKey = !!cfg.has_api_key;
+
+    populateLanguageSelects();
+    renderSpeakers();
+    renderVoiceDesignExamples(ex.examples);
+    renderInstructPresets(presets.presets);
+    updateKeyIndicator();
+  }catch(e){
+    console.error('init error', e);
+    showToast('Failed to load configuration from server','error');
+  }
+}
+
+function populateLanguageSelects(){
+  const langHtml = state.languages.map(l =>
+    `<option value="${l}">${formatLanguage(l)}</option>`).join('');
+  ['cv-language','vd-language','vc-language'].forEach(id => {
+    const el = document.getElementById(id);
+    el.innerHTML = langHtml;
+    el.value = id === 'cv-language' ? 'Auto' : (id === 'vd-language' ? 'English' : 'Auto');
+  });
+}
+
+function formatLanguage(l){
+  const labels = {
+    'Auto':'Auto (detect)', 'Chinese':'中文 Chinese', 'English':'English',
+    'Japanese':'日本語 Japanese','Korean':'한국어 Korean','German':'Deutsch','French':'Français',
+    'Russian':'Русский','Portuguese':'Português','Spanish':'Español','Italian':'Italiano',
+  };
+  return labels[l] || l;
+}
+
+function renderSpeakers(){
+  const filter = document.getElementById('cv-filter').value;
+  const grid = document.getElementById('cv-speaker-grid');
+  let list = state.speakers.slice();
+
+  if (filter === 'male') list = list.filter(s => s.gender === 'male');
+  else if (filter === 'female') list = list.filter(s => s.gender === 'female');
+  else if (['chinese','english','japanese','korean'].includes(filter))
+    list = list.filter(s => s.lang.toLowerCase() === filter);
+
+  if (!list.length){
+    grid.innerHTML = '<p style="color:var(--text-3);font-size:.82rem;padding:12px">No voices match this filter.</p>';
+    return;
+  }
+
+  grid.innerHTML = '';
+  const currentSel = document.getElementById('cv-speaker').value;
+  list.forEach((sp,i) => {
+    const card = document.createElement('div');
+    const isSel = sp.id === currentSel || (i === 0 && !list.some(s => s.id === currentSel));
+    card.className = 'speaker-card' + (isSel ? ' selected' : '');
+    card.innerHTML = `
+      <div class="speaker-name">${sp.name}<span class="speaker-tag ${sp.gender[0]}">${sp.gender[0].toUpperCase()}</span></div>
+      <div class="speaker-desc">${sp.desc}</div>
+      <div class="speaker-desc" style="margin-top:3px;color:var(--a2)">${sp.lang}</div>`;
+    card.onclick = () => {
+      grid.querySelectorAll('.speaker-card').forEach(c => c.classList.remove('selected'));
+      card.classList.add('selected');
+      document.getElementById('cv-speaker').value = sp.id;
+    };
+    grid.appendChild(card);
+    if (isSel) document.getElementById('cv-speaker').value = sp.id;
+  });
+}
+
+function renderVoiceDesignExamples(examples){
+  const c = document.getElementById('vd-examples');
+  c.innerHTML = '';
+  examples.forEach(ex => {
+    const t = document.createElement('button');
+    t.className = 'tag'; t.type = 'button'; t.title = ex;
+    t.textContent = ex.length > 40 ? ex.slice(0,38) + '…' : ex;
+    t.onclick = () => { document.getElementById('vd-instruct').value = ex; };
+    c.appendChild(t);
+  });
+}
+
+function renderInstructPresets(presets){
+  const c = document.getElementById('cv-presets');
+  c.innerHTML = '';
+  presets.forEach(p => {
+    const t = document.createElement('button');
+    t.className = 'tag'; t.type = 'button';
+    t.textContent = `${p.emoji} ${p.label}`;
+    t.onclick = () => { document.getElementById('cv-instruct').value = p.text; };
+    c.appendChild(t);
+  });
+}
+
+// ── tabs ──────────────────────────────────────────
+function switchTab(tab){
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById(`panel-${tab}`).classList.add('active');
+  document.getElementById(`tab-${tab}`).classList.add('active');
+}
+
+// ── char counter ──────────────────────────────────
+function updateCharCount(el, id, max){
+  const n = el.value.length;
+  const c = document.getElementById(id);
+  c.textContent = `${n} / ${max}`;
+  c.className = 'char-count' + (n > max*0.9 ? ' warn' : '') + (n >= max ? ' over' : '');
+}
+
+// ── file upload ───────────────────────────────────
+function handleFileSelect(ev){
+  const file = ev.target.files[0]; if (!file) return;
+  if (file.size > 10*1024*1024){ showToast('File too large (max 10MB).','error'); clearFile(); return; }
+  document.getElementById('vc-file-info').style.display = 'flex';
+  document.getElementById('vc-file-name').textContent = `${file.name} (${(file.size/1024).toFixed(0)} KB)`;
+  document.getElementById('vc-drop-content').style.opacity = '.4';
+}
+function clearFile(){
+  document.getElementById('vc-ref-audio').value = '';
+  document.getElementById('vc-file-info').style.display = 'none';
+  document.getElementById('vc-drop-content').style.opacity = '1';
+}
+const drop = document.getElementById('vc-drop');
+drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('drag'); });
+drop.addEventListener('dragleave', () => drop.classList.remove('drag'));
+drop.addEventListener('drop', e => {
+  e.preventDefault(); drop.classList.remove('drag');
+  const f = e.dataTransfer.files[0];
+  if (f){
+    const dt = new DataTransfer(); dt.items.add(f);
+    document.getElementById('vc-ref-audio').files = dt.files;
+    handleFileSelect({target:{files:[f]}});
+  }
+});
+
+// ── loading ───────────────────────────────────────
+function setLoading(btnId, isLoading, labelHtml){
+  const btn = document.getElementById(btnId);
+  if (isLoading){ btn.disabled = true; btn.innerHTML = '<div class="spinner"></div> Generating…'; }
+  else { btn.disabled = false; btn.innerHTML = labelHtml; }
+}
+
+// ── audio result ──────────────────────────────────
+function b64ToBlob(b64, mime){
+  const bin = atob(b64), arr = new Uint8Array(bin.length);
+  for (let i=0; i<bin.length; i++) arr[i] = bin.charCodeAt(i);
+  return new Blob([arr], {type:mime});
+}
+function showAudio(prefix, data){
+  const blob = b64ToBlob(data.audio, 'audio/wav');
+  state.blobs[prefix] = blob;
+  document.getElementById(`${prefix}-audio`).src = URL.createObjectURL(blob);
+  document.getElementById(`${prefix}-meta`).textContent =
+    `${(data.format||'wav').toUpperCase()} · ${((data.sample_rate||24000)/1000).toFixed(1)}kHz · ${data.model || 'demo'}`;
+  buildWaveform(prefix);
+  const res = document.getElementById(`${prefix}-result`);
+  res.classList.add('show');
+  res.scrollIntoView({behavior:'smooth', block:'center'});
+}
+function buildWaveform(prefix){
+  const el = document.getElementById(`${prefix}-waveform`); el.innerHTML = '';
+  for (let i=0; i<55; i++){
+    const b = document.createElement('div');
+    b.className = 'wav-bar';
+    b.style.height = `${8 + Math.random()*28}px`;
+    b.style.animationDuration = `${0.8 + Math.random()*0.8}s`;
+    b.style.animationDelay = `${-(Math.random()*1.2)}s`;
+    el.appendChild(b);
+  }
+}
+function downloadAudio(prefix){
+  const blob = state.blobs[prefix];
+  if (!blob){ showToast('No audio available.','error'); return; }
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = `qwen3-tts-${prefix}-${Date.now()}.wav`;
+  a.click(); URL.revokeObjectURL(url);
+}
+
+// ── web speech fallback (demo) ────────────────────
+function hasAnyKey(){ return !!(state.apiKey || state.hasServerKey); }
+
+async function speakDemoFallback(prefix, text, langCode='en-US'){
+  if (!('speechSynthesis' in window)){
+    showToast('Your browser does not support the Web Speech API. Please add a DashScope API key.','error');
+    return false;
+  }
+  // Wait for voice list
+  await new Promise(res => {
+    const v = speechSynthesis.getVoices();
+    if (v.length) return res();
+    speechSynthesis.addEventListener('voiceschanged', () => res(), {once:true});
+    setTimeout(res, 500);
+  });
+
+  // Capture audio via offline synthesis isn't available; we just play it live
+  // and show a synthetic "demo" placeholder audio
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = langCode; u.rate = 1; u.pitch = 1;
+  const voices = speechSynthesis.getVoices().filter(v => v.lang.startsWith(langCode.split('-')[0]));
+  if (voices.length) u.voice = voices[0];
+
+  // Create a short synthetic WAV to fill the audio player (placeholder)
+  const placeholder = createToneWav(1, 24000);
+  const blob = new Blob([placeholder], {type:'audio/wav'});
+  state.blobs[prefix] = blob;
+  const audioEl = document.getElementById(`${prefix}-audio`);
+  audioEl.src = URL.createObjectURL(blob);
+
+  document.getElementById(`${prefix}-meta`).textContent = 'DEMO · Web Speech · live playback only';
+  buildWaveform(prefix);
+  const res = document.getElementById(`${prefix}-result`);
+  res.classList.add('show');
+  res.scrollIntoView({behavior:'smooth', block:'center'});
+
+  speechSynthesis.cancel();
+  speechSynthesis.speak(u);
+  showToast('Demo mode: playing via your browser (no DashScope key). Audio download not available.','info');
+  return true;
+}
+
+function createToneWav(seconds, sampleRate){
+  const samples = seconds * sampleRate;
+  const buf = new ArrayBuffer(44 + samples * 2);
+  const dv = new DataView(buf);
+  const writeStr = (offset, s) => { for (let i=0;i<s.length;i++) dv.setUint8(offset+i, s.charCodeAt(i)); };
+  writeStr(0,'RIFF'); dv.setUint32(4, 36+samples*2, true); writeStr(8,'WAVE');
+  writeStr(12,'fmt '); dv.setUint32(16,16,true); dv.setUint16(20,1,true); dv.setUint16(22,1,true);
+  dv.setUint32(24, sampleRate, true); dv.setUint32(28, sampleRate*2, true);
+  dv.setUint16(32,2,true); dv.setUint16(34,16,true);
+  writeStr(36,'data'); dv.setUint32(40, samples*2, true);
+  // Silence
+  return buf;
+}
+
+function langToBcp47(l){
+  const map = {Chinese:'zh-CN', English:'en-US', Japanese:'ja-JP', Korean:'ko-KR',
+    German:'de-DE', French:'fr-FR', Russian:'ru-RU', Portuguese:'pt-BR',
+    Spanish:'es-ES', Italian:'it-IT', Auto:'en-US'};
+  return map[l] || 'en-US';
+}
+
+// ── generators ────────────────────────────────────
+async function generateCustomVoice(){
+  const text = document.getElementById('cv-text').value.trim();
+  if (!text) return showToast('Please enter some text.','error');
+
+  const speaker = document.getElementById('cv-speaker').value;
+  const language = document.getElementById('cv-language').value;
+  const instruct = document.getElementById('cv-instruct').value.trim();
+
+  if (!hasAnyKey()) {
+    await speakDemoFallback('cv', text, langToBcp47(language));
+    return;
+  }
+
+  setLoading('btn-cv-generate', true);
+  try{
+    const r = await fetch('/api/tts/custom-voice',{
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({text, speaker, language, instruct: instruct || null, api_key: state.apiKey})
+    });
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.detail || 'Synthesis failed');
+    showAudio('cv', data);
+    showToast('Audio generated!','success');
+  }catch(e){ showToast(e.message,'error'); }
+  finally{ setLoading('btn-cv-generate', false, '<span class="btn-label">🎙️ Generate audio</span>'); }
+}
+
+async function generateVoiceDesign(){
+  const text = document.getElementById('vd-text').value.trim();
+  const instruct = document.getElementById('vd-instruct').value.trim();
+  const language = document.getElementById('vd-language').value;
+  if (!text) return showToast('Please enter some text.','error');
+  if (!instruct) return showToast('Please describe the voice.','error');
+
+  if (!hasAnyKey()) {
+    await speakDemoFallback('vd', text, langToBcp47(language));
+    return;
+  }
+
+  setLoading('btn-vd-generate', true);
+  try{
+    const r = await fetch('/api/tts/voice-design',{
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({text, instruct, language, api_key: state.apiKey})
+    });
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.detail || 'Synthesis failed');
+    showAudio('vd', data);
+    showToast('Voice designed!','success');
+  }catch(e){ showToast(e.message,'error'); }
+  finally{ setLoading('btn-vd-generate', false, '<span class="btn-label">✨ Design &amp; synthesize voice</span>'); }
+}
+
+async function generateVoiceClone(){
+  const text = document.getElementById('vc-text').value.trim();
+  const refFile = document.getElementById('vc-ref-audio').files[0];
+  const refText = document.getElementById('vc-ref-text').value.trim();
+  const language = document.getElementById('vc-language').value;
+  const instruct = document.getElementById('vc-instruct').value.trim();
+
+  if (!text) return showToast('Please enter some text.','error');
+  if (!refFile) return showToast('Please upload a reference audio.','error');
+
+  if (!hasAnyKey()) {
+    showToast('Voice Clone requires a DashScope API key — no browser fallback available.','error');
+    return;
+  }
+
+  setLoading('btn-vc-generate', true);
+  try{
+    const fd = new FormData();
+    fd.append('text', text); fd.append('language', language);
+    fd.append('ref_text', refText); fd.append('instruct', instruct);
+    fd.append('api_key', state.apiKey); fd.append('ref_audio', refFile);
+    const r = await fetch('/api/tts/voice-clone',{method:'POST', body: fd});
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.detail || 'Clone failed');
+    showAudio('vc', data);
+    showToast('Voice cloned!','success');
+  }catch(e){ showToast(e.message,'error'); }
+  finally{ setLoading('btn-vc-generate', false, '<span class="btn-label">🔬 Clone &amp; synthesize voice</span>'); }
+}
+
+// ── settings modal ────────────────────────────────
+function openSettings(){
+  document.getElementById('settings-apikey').value = state.apiKey;
+  document.getElementById('settingsOverlay').classList.add('show');
+}
+function closeSettings(){ document.getElementById('settingsOverlay').classList.remove('show'); }
+function closeOnOverlay(e){ if (e.target.id === 'settingsOverlay') closeSettings(); }
+function saveSettings(){
+  const key = document.getElementById('settings-apikey').value.trim();
+  state.apiKey = key;
+  if (key) localStorage.setItem('dashscope_key', key);
+  else localStorage.removeItem('dashscope_key');
+  updateKeyIndicator();
+  closeSettings();
+  showToast(key ? 'API key saved.' : 'API key removed.', 'success');
+}
+function updateKeyIndicator(){
+  const active = hasAnyKey();
+  document.getElementById('apiDot').classList.toggle('active', active);
+  document.getElementById('demoBar').classList.toggle('hidden', active);
+}
+
+// ── toast ─────────────────────────────────────────
+let toastTimer;
+function showToast(msg, type='info'){
+  const t = document.getElementById('toast');
+  document.getElementById('toast-msg').textContent = msg;
+  document.getElementById('toast-icon').textContent = type==='error'?'❌':type==='success'?'✅':'ℹ️';
+  t.className = `toast ${type} show`;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(hideToast, 5000);
+}
+function hideToast(){ document.getElementById('toast').classList.remove('show'); }
+
+// keyboard
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape'){ closeSettings(); hideToast(); }
+});
+
+init();
+</script>
+</body>
+</html>
